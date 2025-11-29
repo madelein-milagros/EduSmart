@@ -1,526 +1,330 @@
-// src/pages/Profile.jsx
-import { useState } from 'react';
-import Sidebar from '../components/Sidebar';
-import axios from 'axios';
+// src/pages/Profile.jsx - PERFIL CON CONFIGURACIONES
 
-const Profile = ({ user, onLogout }) => {
-  const [activeTab, setActiveTab] = useState('datos');
-  const [formData, setFormData] = useState({
-    nombre: user?.nombre || '',
-    email: user?.email || '',
-    institucion: user?.institucion || '',
-    codigoEstudiante: user?.codigoEstudiante || '',
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: ''
-  });
-  const [preferences, setPreferences] = useState({
-    darkMode: false,
-    emailNotifications: true,
-    categoriasFavoritas: ['Matemáticas', 'Programación']
-  });
-  const [message, setMessage] = useState({ type: '', text: '' });
-  const [loading, setLoading] = useState(false);
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import '../styles/profile.css';
 
-  const categoriasDisponibles = [
-    'Matemáticas',
-    'Física',
-    'Química',
-    'Programación',
-    'Literatura',
-    'Historia',
-    'Idiomas',
-    'Arte',
-    'Ciencias'
-  ];
+function Profile() {
+  const navigate = useNavigate();
+  const [user, setUser] = useState(null);
+  const [stats, setStats] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState('');
+  const [darkMode, setDarkMode] = useState(
+    localStorage.getItem('darkMode') === 'true'
+  );
 
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
-  };
+  useEffect(() => {
+    fetchUserData();
+    fetchStats();
+  }, []);
 
-  const handlePreferenceChange = (key) => {
-    setPreferences({
-      ...preferences,
-      [key]: !preferences[key]
-    });
-  };
-
-  const toggleCategoria = (categoria) => {
-    const current = preferences.categoriasFavoritas;
-    if (current.includes(categoria)) {
-      setPreferences({
-        ...preferences,
-        categoriasFavoritas: current.filter(c => c !== categoria)
-      });
+  useEffect(() => {
+    // Aplicar modo oscuro
+    if (darkMode) {
+      document.documentElement.classList.add('dark-mode');
+      localStorage.setItem('darkMode', 'true');
     } else {
-      setPreferences({
-        ...preferences,
-        categoriasFavoritas: [...current, categoria]
-      });
+      document.documentElement.classList.remove('dark-mode');
+      localStorage.setItem('darkMode', 'false');
     }
-  };
+  }, [darkMode]);
 
-  const handleSaveProfile = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setMessage({ type: '', text: '' });
-
+  const fetchUserData = async () => {
     try {
       const token = localStorage.getItem('token');
-      await axios.put(
-        'http://localhost:8080/api/users/profile',
-        {
-          nombre: formData.nombre,
-          email: formData.email,
-          institucion: formData.institucion,
-          codigoEstudiante: formData.codigoEstudiante
-        },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      if (!token) {
+        navigate('/login');
+        return;
+      }
 
-      // Actualizar localStorage
-      const userData = JSON.parse(localStorage.getItem('userData'));
-      localStorage.setItem('userData', JSON.stringify({
-        ...userData,
-        nombre: formData.nombre,
-        email: formData.email,
-        institucion: formData.institucion,
-        codigoEstudiante: formData.codigoEstudiante
-      }));
-
-      setMessage({ type: 'success', text: 'Perfil actualizado correctamente' });
-    } catch (error) {
-      setMessage({ type: 'error', text: 'Error al actualizar el perfil' });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleChangePassword = async (e) => {
-    e.preventDefault();
-    setMessage({ type: '', text: '' });
-
-    if (formData.newPassword !== formData.confirmPassword) {
-      setMessage({ type: 'error', text: 'Las contraseñas no coinciden' });
-      return;
-    }
-
-    if (formData.newPassword.length < 6) {
-      setMessage({ type: 'error', text: 'La contraseña debe tener al menos 6 caracteres' });
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      const token = localStorage.getItem('token');
-      await axios.put(
-        'http://localhost:8080/api/users/password',
-        {
-          currentPassword: formData.currentPassword,
-          newPassword: formData.newPassword
-        },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-
-      setMessage({ type: 'success', text: 'Contraseña actualizada correctamente' });
-      setFormData({
-        ...formData,
-        currentPassword: '',
-        newPassword: '',
-        confirmPassword: ''
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      
+      setUser({
+        email: payload.sub,
+        name: payload.sub.split('@')[0].split('.').map(n => 
+          n.charAt(0).toUpperCase() + n.slice(1)
+        ).join(' '),
+        userId: payload.userId,
+        isTECSUP: payload.sub.includes('@tecsup.edu.pe')
       });
     } catch (error) {
-      setMessage({ type: 'error', text: error.response?.data?.message || 'Error al cambiar contraseña' });
+      console.error('Error:', error);
+      navigate('/login');
+    }
+  };
+
+  const fetchStats = async () => {
+    try {
+      setLoading(true);
+
+      const response = await fetch('http://localhost:8082/api/dashboard', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        const dashboardData = data.data || data;
+        
+        const tasksResponse = await fetch('http://localhost:8082/api/tasks', {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`
+          }
+        });
+        const tasksData = await tasksResponse.json();
+        const allTasks = tasksData.data || tasksData;
+
+        const eventsResponse = await fetch('http://localhost:8082/api/events', {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`
+          }
+        });
+        const eventsData = await eventsResponse.json();
+        const allEvents = eventsData.data || eventsData;
+
+        setStats({
+          totalTasks: allTasks.length,
+          completedTasks: allTasks.filter(t => t.completed).length,
+          tecsupTasks: allTasks.filter(t => t.source === 'tecsup').length,
+          totalEvents: allEvents.length,
+          tecsupEvents: allEvents.filter(e => e.source === 'tecsup').length,
+          habits: dashboardData.habitosHoy?.length || 0
+        });
+      }
+    } catch (error) {
+      console.error('Error:', error);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSavePreferences = async () => {
-    setLoading(true);
-    setMessage({ type: '', text: '' });
+  const handleSyncTECSUP = async () => {
+    setSyncing(true);
+    setSyncMessage('');
 
     try {
-      const token = localStorage.getItem('token');
-      await axios.put(
-        'http://localhost:8080/api/users/preferences',
-        preferences,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      const response = await fetch('http://localhost:8082/api/sync/tecsup', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
 
-      setMessage({ type: 'success', text: 'Preferencias guardadas' });
+      if (response.ok) {
+        const data = await response.json();
+        const result = data.data || data;
+        
+        setSyncMessage(`✅ Sincronización exitosa: ${result.tareasImportadas || 0} tareas y ${result.eventosImportados || 0} eventos`);
+        
+        setTimeout(() => {
+          fetchStats();
+        }, 1000);
+      } else {
+        setSyncMessage('⚠️ No se pudo sincronizar. Verifica tu conexión con TECSUP.');
+      }
     } catch (error) {
-      setMessage({ type: 'error', text: 'Error al guardar preferencias' });
+      console.error('Error:', error);
+      setSyncMessage('⚠️ Error de conexión. Intenta nuevamente.');
     } finally {
-      setLoading(false);
+      setSyncing(false);
+      setTimeout(() => setSyncMessage(''), 5000);
     }
   };
+
+  const handleLogout = () => {
+    if (window.confirm('¿Estás seguro de cerrar sesión?')) {
+      localStorage.clear();
+      navigate('/login');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="loading-container">
+        <div className="spinner"></div>
+        <p>Cargando perfil...</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="app-container">
-      <Sidebar user={user} onLogout={onLogout} />
-      
-      <main className="main-content">
-        <div className="page-header">
-          <h1 className="page-title">Configuración de Perfil</h1>
-          <div className="user-info">
-            <span>{user?.nombre}</span>
+    <div className="profile-page">
+      <div className="page-header-modern">
+        <div>
+          <h1 className="page-title-modern">👤 Mi Perfil</h1>
+          <p className="page-subtitle-modern">
+            Gestiona tu cuenta y preferencias
+          </p>
+        </div>
+      </div>
+
+      <div className="profile-grid">
+        {/* INFO USUARIO */}
+        <div className="profile-section">
+          <div className="section-header-profile">
+            <h2 className="section-title-profile">👤 Información Personal</h2>
+          </div>
+          <div className="section-content-profile">
+            <div className="user-avatar">
+              {user?.name?.charAt(0) || 'U'}
+            </div>
+            <div className="user-info">
+              <h3 className="user-name">{user?.name}</h3>
+              <p className="user-email">{user?.email}</p>
+              {user?.isTECSUP && (
+                <span className="badge badge-tecsup">Estudiante TECSUP</span>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Tabs */}
-        <div style={{
-          display: 'flex',
-          gap: '8px',
-          marginBottom: 'var(--spacing-xl)',
-          background: 'var(--card-bg)',
-          padding: '8px',
-          borderRadius: 'var(--radius-md)',
-          width: 'fit-content'
-        }}>
-          <button
-            onClick={() => setActiveTab('datos')}
-            style={{
-              padding: '12px 24px',
-              background: activeTab === 'datos' ? 'var(--primary-blue)' : 'transparent',
-              color: activeTab === 'datos' ? 'var(--primary-bg)' : 'var(--text-secondary)',
-              border: 'none',
-              borderRadius: '8px',
-              fontWeight: activeTab === 'datos' ? '600' : '400',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px'
-            }}
-          >
-            👤 Datos Personales
-          </button>
-          <button
-            onClick={() => setActiveTab('preferencias')}
-            style={{
-              padding: '12px 24px',
-              background: activeTab === 'preferencias' ? 'var(--primary-blue)' : 'transparent',
-              color: activeTab === 'preferencias' ? 'var(--primary-bg)' : 'var(--text-secondary)',
-              border: 'none',
-              borderRadius: '8px',
-              fontWeight: activeTab === 'preferencias' ? '600' : '400',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px'
-            }}
-          >
-            🎨 Preferencias
-          </button>
-        </div>
-
-        {/* Mensajes */}
-        {message.text && (
-          <div style={{
-            padding: '16px',
-            borderRadius: '12px',
-            marginBottom: 'var(--spacing-lg)',
-            background: message.type === 'success' ? 'rgba(138, 201, 38, 0.1)' : 'rgba(239, 68, 68, 0.1)',
-            border: `1px solid ${message.type === 'success' ? 'var(--success)' : 'var(--error)'}`,
-            color: message.type === 'success' ? 'var(--success)' : 'var(--error)'
-          }}>
-            {message.text}
+        {/* SINCRONIZACIÓN */}
+        {user?.isTECSUP && (
+          <div className="profile-section">
+            <div className="section-header-profile">
+              <h2 className="section-title-profile">🔄 Sincronización TECSUP</h2>
+            </div>
+            <div className="section-content-profile">
+              <p className="sync-description">
+                Sincroniza tus tareas y eventos desde Canvas LMS
+              </p>
+              <button
+                className="btn-sync"
+                onClick={handleSyncTECSUP}
+                disabled={syncing}
+              >
+                {syncing ? (
+                  <>
+                    <span className="spinner-small"></span>
+                    Sincronizando...
+                  </>
+                ) : (
+                  <>🔄 Sincronizar ahora</>
+                )}
+              </button>
+              {syncMessage && (
+                <div className={`sync-message ${syncMessage.includes('✅') ? 'success' : 'warning'}`}>
+                  {syncMessage}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
-        <div className="card" style={{ maxWidth: '800px' }}>
-          {/* TAB: DATOS PERSONALES */}
-          {activeTab === 'datos' && (
-            <>
-              <form onSubmit={handleSaveProfile}>
-                <div className="form-group">
-                  <label className="form-label">Nombre completo</label>
-                  <input
-                    type="text"
-                    name="nombre"
-                    value={formData.nombre}
-                    onChange={handleChange}
-                    className="form-input"
-                    required
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Email</label>
-                  <input
-                    type="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    className="form-input"
-                    required
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Institución</label>
-                  <input
-                    type="text"
-                    name="institucion"
-                    value={formData.institucion}
-                    onChange={handleChange}
-                    className="form-input"
-                    required
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Código estudiante</label>
-                  <input
-                    type="text"
-                    name="codigoEstudiante"
-                    value={formData.codigoEstudiante}
-                    onChange={handleChange}
-                    className="form-input"
-                    required
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={loading}
-                  style={{ marginTop: 'var(--spacing-md)' }}
-                >
-                  💾 {loading ? 'Guardando...' : 'Guardar cambios'}
-                </button>
-              </form>
-
-              <hr style={{
-                border: 'none',
-                borderTop: '1px solid rgba(162, 210, 255, 0.1)',
-                margin: 'var(--spacing-xl) 0'
-              }} />
-
-              {/* Cambiar contraseña */}
-              <h3 style={{ marginBottom: 'var(--spacing-lg)', fontSize: '18px' }}>
-                Cambiar contraseña
-              </h3>
-
-              <form onSubmit={handleChangePassword}>
-                <div className="form-group">
-                  <label className="form-label">Contraseña actual</label>
-                  <input
-                    type="password"
-                    name="currentPassword"
-                    value={formData.currentPassword}
-                    onChange={handleChange}
-                    className="form-input"
-                    placeholder="••••••••"
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Nueva contraseña</label>
-                  <input
-                    type="password"
-                    name="newPassword"
-                    value={formData.newPassword}
-                    onChange={handleChange}
-                    className="form-input"
-                    placeholder="••••••••"
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Confirmar nueva contraseña</label>
-                  <input
-                    type="password"
-                    name="confirmPassword"
-                    value={formData.confirmPassword}
-                    onChange={handleChange}
-                    className="form-input"
-                    placeholder="••••••••"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={loading}
-                >
-                  🔐 {loading ? 'Cambiando...' : 'Cambiar contraseña'}
-                </button>
-              </form>
-            </>
-          )}
-
-          {/* TAB: PREFERENCIAS */}
-          {activeTab === 'preferencias' && (
-            <>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                <div style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '16px',
-                  background: 'rgba(162, 210, 255, 0.05)',
-                  borderRadius: '12px'
-                }}>
-                  <div>
-                    <div style={{ fontWeight: '600', marginBottom: '4px' }}>
-                      Modo oscuro
-                    </div>
-                    <div style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>
-                      Activa el tema oscuro en toda la aplicación
-                    </div>
-                  </div>
-                  <label style={{ position: 'relative', display: 'inline-block', width: '50px', height: '26px' }}>
-                    <input
-                      type="checkbox"
-                      checked={preferences.darkMode}
-                      onChange={() => handlePreferenceChange('darkMode')}
-                      style={{ opacity: 0, width: 0, height: 0 }}
-                    />
-                    <span style={{
-                      position: 'absolute',
-                      cursor: 'pointer',
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      background: preferences.darkMode ? 'var(--primary-blue)' : '#ccc',
-                      transition: '0.3s',
-                      borderRadius: '26px'
-                    }}>
-                      <span style={{
-                        position: 'absolute',
-                        content: '',
-                        height: '20px',
-                        width: '20px',
-                        left: preferences.darkMode ? '26px' : '3px',
-                        bottom: '3px',
-                        background: 'white',
-                        transition: '0.3s',
-                        borderRadius: '50%'
-                      }} />
-                    </span>
-                  </label>
-                </div>
-
-                <div style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '16px',
-                  background: 'rgba(162, 210, 255, 0.05)',
-                  borderRadius: '12px'
-                }}>
-                  <div>
-                    <div style={{ fontWeight: '600', marginBottom: '4px' }}>
-                      Notificaciones por email
-                    </div>
-                    <div style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>
-                      Recibe recordatorios de tareas y eventos
-                    </div>
-                  </div>
-                  <label style={{ position: 'relative', display: 'inline-block', width: '50px', height: '26px' }}>
-                    <input
-                      type="checkbox"
-                      checked={preferences.emailNotifications}
-                      onChange={() => handlePreferenceChange('emailNotifications')}
-                      style={{ opacity: 0, width: 0, height: 0 }}
-                    />
-                    <span style={{
-                      position: 'absolute',
-                      cursor: 'pointer',
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      background: preferences.emailNotifications ? 'var(--primary-blue)' : '#ccc',
-                      transition: '0.3s',
-                      borderRadius: '26px'
-                    }}>
-                      <span style={{
-                        position: 'absolute',
-                        content: '',
-                        height: '20px',
-                        width: '20px',
-                        left: preferences.emailNotifications ? '26px' : '3px',
-                        bottom: '3px',
-                        background: 'white',
-                        transition: '0.3s',
-                        borderRadius: '50%'
-                      }} />
-                    </span>
-                  </label>
-                </div>
-              </div>
-
-              <hr style={{
-                border: 'none',
-                borderTop: '1px solid rgba(162, 210, 255, 0.1)',
-                margin: 'var(--spacing-xl) 0'
-              }} />
-
-              {/* Categorías favoritas */}
-              <div>
-                <h3 style={{ marginBottom: 'var(--spacing-md)', fontSize: '18px' }}>
-                  Categorías favoritas
-                </h3>
-                <p style={{ 
-                  fontSize: '14px', 
-                  color: 'var(--text-secondary)',
-                  marginBottom: 'var(--spacing-lg)'
-                }}>
-                  Selecciona tus materias favoritas
+        {/* APARIENCIA */}
+        <div className="profile-section">
+          <div className="section-header-profile">
+            <h2 className="section-title-profile">🎨 Apariencia</h2>
+          </div>
+          <div className="section-content-profile">
+            <div className="setting-item">
+              <div className="setting-info">
+                <h3 className="setting-title">🌙 Modo Oscuro</h3>
+                <p className="setting-description">
+                  Cambia entre modo claro y oscuro
                 </p>
-                
-                <div style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: '12px'
-                }}>
-                  {categoriasDisponibles.map(cat => (
-                    <button
-                      key={cat}
-                      onClick={() => toggleCategoria(cat)}
-                      style={{
-                        padding: '10px 20px',
-                        background: preferences.categoriasFavoritas.includes(cat)
-                          ? 'var(--primary-blue)'
-                          : 'rgba(162, 210, 255, 0.1)',
-                        color: preferences.categoriasFavoritas.includes(cat)
-                          ? 'var(--primary-bg)'
-                          : 'var(--text-primary)',
-                        border: 'none',
-                        borderRadius: '20px',
-                        cursor: 'pointer',
-                        fontWeight: '500',
-                        fontSize: '14px',
-                        transition: 'all 0.2s ease'
-                      }}
-                    >
-                      {cat}
-                    </button>
-                  ))}
+              </div>
+              <label className="toggle-switch">
+                <input
+                  type="checkbox"
+                  checked={darkMode}
+                  onChange={(e) => setDarkMode(e.target.checked)}
+                />
+                <span className="toggle-slider"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        {/* ESTADÍSTICAS */}
+        <div className="profile-section full-width">
+          <div className="section-header-profile">
+            <h2 className="section-title-profile">📊 Tus Estadísticas</h2>
+          </div>
+          <div className="section-content-profile">
+            <div className="stats-grid">
+              <div className="stat-box">
+                <div className="stat-icon">📋</div>
+                <div className="stat-info">
+                  <div className="stat-value">{stats?.totalTasks || 0}</div>
+                  <div className="stat-label">Tareas totales</div>
                 </div>
               </div>
-
-              <button
-                onClick={handleSavePreferences}
-                className="btn btn-primary"
-                disabled={loading}
-                style={{ marginTop: 'var(--spacing-xl)' }}
-              >
-                💾 {loading ? 'Guardando...' : 'Guardar preferencias'}
-              </button>
-            </>
-          )}
+              <div className="stat-box">
+                <div className="stat-icon">✅</div>
+                <div className="stat-info">
+                  <div className="stat-value">{stats?.completedTasks || 0}</div>
+                  <div className="stat-label">Completadas</div>
+                </div>
+              </div>
+              <div className="stat-box">
+                <div className="stat-icon">🏫</div>
+                <div className="stat-info">
+                  <div className="stat-value">{stats?.tecsupTasks || 0}</div>
+                  <div className="stat-label">Tareas TECSUP</div>
+                </div>
+              </div>
+              <div className="stat-box">
+                <div className="stat-icon">📅</div>
+                <div className="stat-info">
+                  <div className="stat-value">{stats?.totalEvents || 0}</div>
+                  <div className="stat-label">Eventos</div>
+                </div>
+              </div>
+              <div className="stat-box">
+                <div className="stat-icon">🎓</div>
+                <div className="stat-info">
+                  <div className="stat-value">{stats?.tecsupEvents || 0}</div>
+                  <div className="stat-label">Clases TECSUP</div>
+                </div>
+              </div>
+              <div className="stat-box">
+                <div className="stat-icon">💪</div>
+                <div className="stat-info">
+                  <div className="stat-value">{stats?.habits || 0}</div>
+                  <div className="stat-label">Hábitos activos</div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-      </main>
+
+        {/* INFO APP */}
+        <div className="profile-section">
+          <div className="section-header-profile">
+            <h2 className="section-title-profile">ℹ️ Información</h2>
+          </div>
+          <div className="section-content-profile">
+            <div className="info-list">
+              <div className="info-item">
+                <span className="info-label">Versión:</span>
+                <span className="info-value">1.0.0</span>
+              </div>
+              <div className="info-item">
+                <span className="info-label">Plataforma:</span>
+                <span className="info-value">EduSmart</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* CERRAR SESIÓN */}
+        <div className="profile-section">
+          <div className="section-header-profile">
+            <h2 className="section-title-profile">🚪 Sesión</h2>
+          </div>
+          <div className="section-content-profile">
+            <button className="btn-logout" onClick={handleLogout}>
+              🚪 Cerrar Sesión
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
-};
+}
 
 export default Profile;

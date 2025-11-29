@@ -1,59 +1,79 @@
-// src/components/Sidebar.jsx
-import { NavLink } from 'react-router-dom';
+// src/components/Sidebar.jsx - ACTUALIZADO
 
-const Sidebar = ({ user, onLogout, isAdmin = false }) => {
-  const studentNavItems = [
-    { path: '/dashboard', icon: '📊', label: 'Dashboard' },
-    { path: '/eventos', icon: '📅', label: 'Eventos' },
-    { path: '/chatbot', icon: '💬', label: 'Chatbot IA' },
-    { path: '/perfil', icon: '⚙️', label: 'Configuración' }
-  ];
+import React from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import '../styles/sidebar.css';
 
-  const adminNavItems = [
-    { path: '/admin/dashboard', icon: '📊', label: 'Dashboard' },
-    { path: '/admin/eventos', icon: '📅', label: 'Gestión Eventos' },
-    { path: '/admin/perfil', icon: '⚙️', label: 'Configuración' }
-  ];
+function Sidebar() {
+  const navigate = useNavigate();
 
-  const navItems = isAdmin ? adminNavItems : studentNavItems;
+  const handleLogout = () => {
+    if (window.confirm('¿Estás seguro de cerrar sesión?')) {
+      localStorage.clear();
+      navigate('/login');
+    }
+  };
 
   return (
-    <aside className="sidebar">
-      {/* Header */}
+    <div className="sidebar">
+      {/* HEADER */}
       <div className="sidebar-header">
         <div className="sidebar-logo">🎓</div>
-        <div>
-          <div className="sidebar-title">
-            {isAdmin ? 'Panel Admin' : 'Academia Plus'}
-          </div>
-        </div>
+        <h1 className="sidebar-title">EduSmart</h1>
       </div>
 
-      {/* Navigation */}
+      {/* NAVEGACIÓN */}
       <nav className="sidebar-nav">
-        {navItems.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            className={({ isActive }) => 
-              `nav-item ${isActive ? 'active' : ''}`
-            }
-          >
-            <span className="nav-item-icon">{item.icon}</span>
-            <span>{item.label}</span>
-          </NavLink>
-        ))}
+        <NavLink 
+          to="/dashboard" 
+          className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+        >
+          <span className="nav-item-icon">📊</span>
+          <span>Dashboard</span>
+        </NavLink>
+
+        <NavLink 
+          to="/tasks" 
+          className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+        >
+          <span className="nav-item-icon">📋</span>
+          <span>Tareas</span>
+        </NavLink>
+
+        <NavLink 
+          to="/events" 
+          className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+        >
+          <span className="nav-item-icon">📅</span>
+          <span>Eventos</span>
+        </NavLink>
+
+        <NavLink 
+          to="/bienestar" 
+          className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+        >
+          <span className="nav-item-icon">💪</span>
+          <span>Bienestar</span>
+        </NavLink>
+
+        <NavLink 
+          to="/profile" 
+          className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+        >
+          <span className="nav-item-icon">👤</span>
+          <span>Perfil</span>
+        </NavLink>
       </nav>
 
-      {/* Footer con logout */}
+      {/* FOOTER */}
       <div className="sidebar-footer">
-        <button className="logout-btn" onClick={onLogout}>
+        <button className="logout-btn" onClick={handleLogout}>
           <span>🚪</span>
-          <span>Cerrar sesión</span>
+          <span>Cerrar Sesión</span>
         </button>
       </div>
-    </aside>
+    </div>
   );
-};
+}
 
 export default Sidebar;

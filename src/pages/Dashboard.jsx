@@ -1,322 +1,428 @@
-// src/pages/Dashboard.jsx
-import { useState, useEffect } from 'react';
-import Sidebar from '../components/Sidebar';
-import axios from 'axios';
+// src/pages/Dashboard.jsx - VERSIÓN MODERNA Y PROFESIONAL
 
-const Dashboard = ({ user, onLogout }) => {
-  const [events, setEvents] = useState([]);
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import TaskItem from '../components/TaskItem';
+import '../styles/dashboard.css';
+
+function Dashboard() {
+  const navigate = useNavigate();
+  const [user, setUser] = useState(null);
   const [tasks, setTasks] = useState([]);
+  const [events, setEvents] = useState([]);
   const [habits, setHabits] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({
+    totalTasks: 0,
+    completedToday: 0,
+    upcomingEvents: 0,
+    habitsCompleted: 0
+  });
 
   useEffect(() => {
-    fetchDashboardData();
+    fetchAllData();
   }, []);
 
-  const fetchDashboardData = async () => {
-    // ⚠️ MODO PRUEBA - Datos falsos
-    setTimeout(() => {
-      setEvents([
-        { id: 1, titulo: 'Clase Cálculo', hora: '10:00', categoria: 'clase' },
-        { id: 2, titulo: 'Examen Física', hora: '12:00', categoria: 'examen' },
-        { id: 3, titulo: 'Entregar Proyecto', hora: '15:30', categoria: 'tarea' },
-        { id: 4, titulo: 'Clase Literatura', hora: '17:00', categoria: 'clase' }
-      ]);
-      
-      setTasks([
-        { id: 1, titulo: 'Entregar laboratorio', prioridad: 'alta', materia: 'Programación', isCompleted: false },
-        { id: 2, titulo: 'Leer páginas 120-145', prioridad: 'media', materia: 'Historia', isCompleted: false },
-        { id: 3, titulo: 'Práctica de laboratorio', prioridad: 'alta', materia: 'Química', isCompleted: false },
-        { id: 4, titulo: 'Ensayo literatura medieval', prioridad: 'media', materia: 'Literatura', isCompleted: false }
-      ]);
-      
-      setHabits([
-        { id: 1, nombre: 'Estudiar matemáticas', meta: 2, progreso: 0 },
-        { id: 2, nombre: 'Ejercicio físico', meta: 45, progreso: 30 },
-        { id: 3, nombre: 'Lectura diaria', meta: 30, progreso: 15 }
-      ]);
-      
-      setLoading(false);
-    }, 500);
-
-    /* CÓDIGO REAL PARA CUANDO TENGAS BACKEND:
+  const fetchAllData = async () => {
     try {
       const token = localStorage.getItem('token');
-      const headers = { Authorization: `Bearer ${token}` };
+      const headers = { 'Authorization': `Bearer ${token}` };
 
-      const [eventsRes, tasksRes, habitsRes] = await Promise.all([
-        axios.get('http://localhost:8080/api/events/today', { headers }),
-        axios.get('http://localhost:8080/api/tasks/pending', { headers }),
-        axios.get('http://localhost:8080/api/habits/today', { headers })
-      ]);
+      // Obtener usuario del token
+      try {
+        const payload = JSON.parse(atob(token.split('.')[1]));
+        setUser({ 
+          email: payload.sub,
+          name: payload.sub.split('@')[0].split('.').map(n => 
+            n.charAt(0).toUpperCase() + n.slice(1)
+          ).join(' ')
+        });
+      } catch (e) {
+        console.error('Error decodificando token:', e);
+      }
 
-      setEvents(eventsRes.data);
-      setTasks(tasksRes.data);
-      setHabits(habitsRes.data);
+      // Obtener tareas
+      const tasksResponse = await fetch('http://localhost:8082/api/tasks', { headers });
+      const tasksData = await tasksResponse.json();
+      const allTasks = tasksData.data || tasksData;
+      
+      const pendingTasks = allTasks
+        .filter(t => !t.completed)
+        .sort((a, b) => {
+          if (!a.fechaLimite) return 1;
+          if (!b.fechaLimite) return -1;
+          return new Date(a.fechaLimite) - new Date(b.fechaLimite);
+        })
+        .slice(0, 8);
+
+      setTasks(pendingTasks);
+
+      // Obtener eventos
+      const eventsResponse = await fetch('http://localhost:8082/api/events', { headers });
+      const eventsData = await eventsResponse.json();
+      const allEvents = eventsData.data || eventsData;
+      
+      const today = new Date().toISOString().split('T')[0];
+      const todayEvents = allEvents.filter(e => e.fecha === today);
+      setEvents(todayEvents);
+
+      // Obtener hábitos
+      const dashboardResponse = await fetch('http://localhost:8082/api/dashboard', { headers });
+      const dashboardData = await dashboardResponse.json();
+      const dashboard = dashboardData.data || dashboardData;
+      setHabits(dashboard.habitosHoy || []);
+
+      // Calcular estadísticas
+      const completedHabits = (dashboard.habitosHoy || []).filter(h => {
+        const { progressToday, habit } = h;
+        if (habit.esComida) {
+          return progressToday?.completado;
+        } else {
+          return progressToday?.valor >= habit.metaDiaria;
+        }
+      }).length;
+
+      setStats({
+        totalTasks: pendingTasks.length,
+        completedToday: allTasks.filter(t => t.completed).length,
+        upcomingEvents: todayEvents.length,
+        habitsCompleted: completedHabits
+      });
+
     } catch (error) {
-      console.error('Error fetching dashboard data:', error);
+      console.error('Error cargando datos:', error);
+      if (error.message?.includes('401')) {
+        navigate('/login');
+      }
     } finally {
       setLoading(false);
     }
-    */
   };
 
-  const handleTaskComplete = async (taskId) => {
+  const handleToggleTask = async (taskId, completed) => {
     try {
-      const token = localStorage.getItem('token');
-      await axios.patch(
-        `http://localhost:8080/api/tasks/${taskId}/complete`,
-        {},
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      fetchDashboardData();
+      const response = await fetch(`http://localhost:8082/api/tasks/${taskId}`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ completed: !completed })
+      });
+
+      if (response.ok) {
+        fetchAllData();
+      }
     } catch (error) {
-      console.error('Error completing task:', error);
+      console.error('Error:', error);
     }
   };
 
-  const handleHabitLog = async (habitId, value) => {
+  const handleHabitProgress = async (habitId, action) => {
     try {
-      const token = localStorage.getItem('token');
-      await axios.post(
-        `http://localhost:8080/api/habits/${habitId}/log`,
-        { value },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      fetchDashboardData();
+      const today = new Date().toISOString().split('T')[0];
+      
+      const response = await fetch('http://localhost:8082/api/habits/log', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          habitId,
+          fecha: today,
+          completado: action === 'complete',
+          valor: action === 'increment' ? 1 : (action === 'decrement' ? -1 : null)
+        })
+      });
+
+      if (response.ok) {
+        fetchAllData();
+      }
     } catch (error) {
-      console.error('Error logging habit:', error);
+      console.error('Error:', error);
     }
-  };
-
-  const getCategoryColor = (category) => {
-    const colors = {
-      'clase': 'badge-clase',
-      'examen': 'badge-examen',
-      'tarea': 'badge-tarea',
-      'libre': 'badge-libre'
-    };
-    return colors[category?.toLowerCase()] || 'badge-clase';
-  };
-
-  const getPriorityColor = (priority) => {
-    const colors = {
-      'alta': 'badge-high',
-      'media': 'badge-medium',
-      'baja': 'badge-low'
-    };
-    return colors[priority?.toLowerCase()] || 'badge-medium';
   };
 
   if (loading) {
     return (
-      <div className="app-container">
-        <Sidebar user={user} onLogout={onLogout} />
-        <main className="main-content">
-          <div style={{ textAlign: 'center', padding: '50px' }}>
-            <p>Cargando...</p>
-          </div>
-        </main>
+      <div className="loading-container">
+        <div className="spinner"></div>
+        <p>Cargando tu espacio de trabajo...</p>
       </div>
     );
   }
 
+  const totalHabits = habits.length;
+  const completedHabits = stats.habitsCompleted;
+  const progresoDelDia = totalHabits > 0 ? Math.round((completedHabits / totalHabits) * 100) : 0;
+
+  const greeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return '🌅 Buenos días';
+    if (hour < 18) return '☀️ Buenas tardes';
+    return '🌙 Buenas noches';
+  };
+
   return (
-    <div className="app-container">
-      <Sidebar user={user} onLogout={onLogout} />
-      
-      <main className="main-content">
-        {/* Header */}
-        <div className="page-header">
-          <div>
-            <h1 className="page-title">¡Hola, {user?.nombre}! 👋</h1>
-            <p style={{ color: 'var(--text-secondary)', marginTop: '8px' }}>
-              Tu plan de hoy está listo.
-            </p>
+    <div className="dashboard-modern">
+      {/* HEADER MODERNO */}
+      <div className="dashboard-header">
+        <div className="header-content">
+          <h1 className="greeting-title">
+            {greeting()}, <span className="user-name">{user?.name || 'Usuario'}</span>!
+          </h1>
+          <p className="greeting-subtitle">
+            Aquí está tu resumen del día
+          </p>
+        </div>
+        <div className="quick-stats">
+          <div className="stat-card">
+            <div className="stat-icon">📋</div>
+            <div className="stat-info">
+              <div className="stat-value">{stats.totalTasks}</div>
+              <div className="stat-label">Tareas</div>
+            </div>
           </div>
-          <div className="user-info">
-            <span>{user?.nombre}</span>
+          <div className="stat-card">
+            <div className="stat-icon">📅</div>
+            <div className="stat-info">
+              <div className="stat-value">{stats.upcomingEvents}</div>
+              <div className="stat-label">Eventos</div>
+            </div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-icon">💪</div>
+            <div className="stat-info">
+              <div className="stat-value">{completedHabits}/{totalHabits}</div>
+              <div className="stat-label">Hábitos</div>
+            </div>
           </div>
         </div>
+      </div>
 
-        {/* Dashboard Grid */}
-        <div style={{ 
-          display: 'grid', 
-          gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))',
-          gap: 'var(--spacing-lg)',
-          marginTop: 'var(--spacing-xl)'
-        }}>
-          
-          {/* EVENTOS DEL DÍA */}
-          <div className="card">
-            <div className="card-header">
-              <h2 className="card-title">
-                📅 Eventos del día
-                <span style={{ 
-                  marginLeft: '8px', 
-                  color: 'var(--text-muted)',
-                  fontSize: '16px'
-                }}>
-                  ({events.length})
-                </span>
-              </h2>
-            </div>
-            
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {events.length === 0 ? (
-                <p style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '20px' }}>
-                  No tienes eventos hoy
-                </p>
-              ) : (
-                events.map((event) => (
-                  <div 
-                    key={event.id} 
-                    style={{ 
-                      padding: '16px',
-                      background: 'rgba(162, 210, 255, 0.1)',
-                      borderRadius: '12px',
-                      borderLeft: '4px solid var(--primary-blue)'
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
-                      <span style={{ fontSize: '18px' }}>🕐</span>
-                      <span style={{ fontWeight: '600' }}>{event.hora}</span>
-                      <span className={`badge ${getCategoryColor(event.categoria)}`}>
-                        {event.categoria}
-                      </span>
-                    </div>
-                    <p style={{ marginLeft: '30px', fontSize: '15px' }}>
-                      {event.titulo}
-                    </p>
-                  </div>
-                ))
-              )}
-            </div>
+      {/* BARRA DE PROGRESO MEJORADA */}
+      <div className="progress-section">
+        <div className="progress-header">
+          <div className="progress-title">
+            <span className="progress-icon">🎯</span>
+            <span>Progreso del día</span>
           </div>
+          <div className="progress-percentage">{progresoDelDia}%</div>
+        </div>
+        <div className="progress-bar-modern">
+          <div 
+            className="progress-fill-modern" 
+            style={{ width: `${progresoDelDia}%` }}
+          >
+            <div className="progress-shimmer"></div>
+          </div>
+        </div>
+        <div className="progress-message">
+          {progresoDelDia === 0 && '¡Empieza tu día marcando tus hábitos! 🚀'}
+          {progresoDelDia > 0 && progresoDelDia < 50 && '¡Buen comienzo! Sigue así 💪'}
+          {progresoDelDia >= 50 && progresoDelDia < 100 && '¡Vas muy bien! Ya casi terminas 🔥'}
+          {progresoDelDia === 100 && '¡Increíble! Completaste todos tus hábitos 🎉'}
+        </div>
+      </div>
 
-          {/* TAREAS PENDIENTES */}
-          <div className="card">
-            <div className="card-header">
-              <h2 className="card-title">
-                ✅ Tareas pendientes
-                <span style={{ 
-                  marginLeft: '8px', 
-                  color: 'var(--text-muted)',
-                  fontSize: '16px'
-                }}>
-                  ({tasks.length})
-                </span>
-              </h2>
+      <div className="dashboard-grid-modern">
+        {/* TAREAS PENDIENTES - REDISEÑADAS */}
+        <div className="section-card tasks-section">
+          <div className="section-header">
+            <div className="section-title">
+              <span className="section-icon">📋</span>
+              <h2>Tareas Pendientes</h2>
+              <span className="section-count">{tasks.length}</span>
             </div>
-            
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {tasks.length === 0 ? (
-                <p style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '20px' }}>
-                  ¡No tienes tareas pendientes!
-                </p>
-              ) : (
-                tasks.map((task) => (
-                  <div 
+            <button 
+              className="btn-modern btn-primary-modern"
+              onClick={() => navigate('/tasks')}
+            >
+              Ver todas →
+            </button>
+          </div>
+          <div className="section-content">
+            {tasks.length > 0 ? (
+              <div className="tasks-list-modern">
+                {tasks.map(task => (
+                  <TaskItem
                     key={task.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '12px',
-                      padding: '12px',
-                      background: 'rgba(162, 210, 255, 0.05)',
-                      borderRadius: '10px'
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={task.isCompleted}
-                      onChange={() => handleTaskComplete(task.id)}
-                      style={{
-                        marginTop: '4px',
-                        width: '18px',
-                        height: '18px',
-                        cursor: 'pointer'
-                      }}
-                    />
-                    <div style={{ flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                        <span className={`badge ${getPriorityColor(task.prioridad)}`}>
-                          {task.prioridad}
-                        </span>
-                        <span style={{ fontWeight: '600', fontSize: '15px' }}>
-                          {task.titulo}
-                        </span>
-                      </div>
-                      <p style={{ 
-                        color: 'var(--text-secondary)', 
-                        fontSize: '14px',
-                        marginLeft: '0'
-                      }}>
-                        {task.materia}
-                      </p>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
+                    task={task}
+                    onToggle={handleToggleTask}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="empty-state-modern">
+                <div className="empty-icon">✨</div>
+                <p className="empty-title">¡Todo listo!</p>
+                <p className="empty-text">No tienes tareas pendientes</p>
+              </div>
+            )}
           </div>
-
-          {/* HÁBITOS */}
-          <div className="card">
-            <div className="card-header">
-              <h2 className="card-title">
-                💪 Hábitos
-              </h2>
-            </div>
-            
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {habits.length === 0 ? (
-                <p style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '20px' }}>
-                  No tienes hábitos configurados
-                </p>
-              ) : (
-                habits.map((habit) => (
-                  <div key={habit.id}>
-                    <div style={{ 
-                      display: 'flex', 
-                      justifyContent: 'space-between',
-                      marginBottom: '8px'
-                    }}>
-                      <span style={{ fontWeight: '600' }}>{habit.nombre}</span>
-                      <span style={{ color: 'var(--text-secondary)' }}>
-                        {habit.progreso}/{habit.meta}h
-                      </span>
-                    </div>
-                    
-                    <div className="progress-bar">
-                      <div 
-                        className="progress-fill" 
-                        style={{ 
-                          width: `${Math.min((habit.progreso / habit.meta) * 100, 100)}%` 
-                        }}
-                      />
-                    </div>
-                    
-                    <button 
-                      className="btn btn-primary"
-                      style={{ marginTop: '12px', width: '100%' }}
-                      onClick={() => {
-                        const value = prompt(`¿Cuántas horas de "${habit.nombre}"?`);
-                        if (value) handleHabitLog(habit.id, parseFloat(value));
-                      }}
-                    >
-                      Registrar
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
         </div>
-      </main>
+
+        {/* EVENTOS DE HOY */}
+        <div className="section-card events-section">
+          <div className="section-header">
+            <div className="section-title">
+              <span className="section-icon">📅</span>
+              <h2>Eventos de hoy</h2>
+              <span className="section-count">{events.length}</span>
+            </div>
+          </div>
+          <div className="section-content">
+            {events.length > 0 ? (
+              <div className="events-list-modern">
+                {events.map(event => (
+                  <div key={event.id} className="event-card-modern">
+                    <div className="event-time-badge">
+                      <span className="time-icon">⏰</span>
+                      {event.hora}
+                    </div>
+                    <div className="event-details">
+                      <h3 className="event-title-modern">{event.titulo}</h3>
+                      {event.curso && (
+                        <p className="event-course-modern">📚 {event.curso}</p>
+                      )}
+                      <div className="event-badges">
+                        <span className={`badge-modern badge-${event.categoria?.toLowerCase() || 'clase'}`}>
+                          {event.categoria}
+                        </span>
+                        {event.source === 'tecsup' && (
+                          <span className="badge-modern badge-tecsup-modern">TECSUP</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="empty-state-modern">
+                <div className="empty-icon">📆</div>
+                <p className="empty-title">Sin eventos</p>
+                <p className="empty-text">No tienes eventos programados para hoy</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* HÁBITOS DEL DÍA */}
+        <div className="section-card habits-section">
+          <div className="section-header">
+            <div className="section-title">
+              <span className="section-icon">💪</span>
+              <h2>Hábitos del día</h2>
+              <span className="section-count">{completedHabits}/{totalHabits}</span>
+            </div>
+          </div>
+          <div className="section-content">
+            {habits.length > 0 ? (
+              <div className="habits-list-modern">
+                {habits.map(habitData => {
+                  const { habit, progressToday } = habitData;
+                  const isCompleted = progressToday?.completado || false;
+                  const currentValue = progressToday?.valor || 0;
+                  const maxValue = habit.metaDiaria || 1;
+                  const percentage = habit.esComida 
+                    ? (isCompleted ? 100 : 0)
+                    : ((currentValue / maxValue) * 100);
+
+                  return (
+                    <div key={habit.id} className={`habit-card-modern ${isCompleted || percentage >= 100 ? 'completed' : ''}`}>
+                      <div className="habit-header-modern">
+                        <div className="habit-icon-modern">{getHabitIcon(habit.tipo)}</div>
+                        <div className="habit-info-modern">
+                          <h3 className="habit-name-modern">{habit.nombre}</h3>
+                          <p className="habit-meta">
+                            {habit.esComida 
+                              ? (isCompleted ? 'Completado' : 'Pendiente')
+                              : `${currentValue} / ${maxValue} ${getHabitUnit(habit.tipo)}`
+                            }
+                          </p>
+                        </div>
+                        {(isCompleted || percentage >= 100) && (
+                          <div className="completed-badge">✓</div>
+                        )}
+                      </div>
+
+                      {habit.esComida ? (
+                        <label className="habit-toggle">
+                          <input
+                            type="checkbox"
+                            checked={isCompleted}
+                            onChange={() => handleHabitProgress(habit.id, 'complete')}
+                          />
+                          <span className="toggle-slider"></span>
+                        </label>
+                      ) : (
+                        <>
+                          <div className="habit-progress-bar">
+                            <div 
+                              className="habit-progress-fill" 
+                              style={{ width: `${percentage}%` }}
+                            ></div>
+                          </div>
+                          <div className="habit-actions">
+                            <button
+                              className="habit-btn habit-btn-minus"
+                              onClick={() => handleHabitProgress(habit.id, 'decrement')}
+                              disabled={currentValue <= 0}
+                            >
+                              −
+                            </button>
+                            <span className="habit-value">{Math.round(percentage)}%</span>
+                            <button
+                              className="habit-btn habit-btn-plus"
+                              onClick={() => handleHabitProgress(habit.id, 'increment')}
+                              disabled={currentValue >= maxValue}
+                            >
+                              +
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="empty-state-modern">
+                <div className="empty-icon">🎯</div>
+                <p className="empty-title">Sin hábitos</p>
+                <p className="empty-text">Ve a Bienestar para crear tus hábitos</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
-};
+}
+
+// Funciones auxiliares
+function getHabitIcon(tipo) {
+  const icons = {
+    SUEÑO: '😴',
+    EJERCICIO: '💪',
+    AGUA: '💧',
+    DESAYUNO: '🍳',
+    ALMUERZO: '🍽️',
+    CENA: '🌙',
+    OTRO: '✨'
+  };
+  return icons[tipo] || '✨';
+}
+
+function getHabitUnit(tipo) {
+  const units = {
+    SUEÑO: 'horas',
+    EJERCICIO: 'min',
+    AGUA: 'vasos',
+    OTRO: 'veces'
+  };
+  return units[tipo] || 'veces';
+}
 
 export default Dashboard;
