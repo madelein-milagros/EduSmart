@@ -1,4 +1,4 @@
-// src/pages/Login.jsx - VERSIÓN REAL CON BACKEND
+// src/pages/Login.jsx - VERSIÓN IDENTADA
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authAPI } from '../services/api';
@@ -9,22 +9,22 @@ const Login = ({ onLogin }) => {
   const navigate = useNavigate();
   const [isRegistering, setIsRegistering] = useState(false);
   const [step, setStep] = useState(1); // 1: Datos básicos, 2: Preferencias
-  
-  // Estado para Paso 1
+
+  // Paso 1
   const [formData, setFormData] = useState({
     email: '',
     password: '',
     name: '',
     tipo: UserType.GENERAL,
     tecsupToken: '',
-    acceptTerms: false
+    acceptTerms: false,
   });
 
-  // Estado para Paso 2
+  // Paso 2
   const [preferences, setPreferences] = useState({
     chatEnabled: true,
     darkMode: false,
-    notificationsEnabled: true
+    notificationsEnabled: true,
   });
 
   const [error, setError] = useState('');
@@ -36,17 +36,19 @@ const Login = ({ onLogin }) => {
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
+
     setFormData({
       ...formData,
-      [name]: type === 'checkbox' ? checked : value
+      [name]: type === 'checkbox' ? checked : value,
     });
+
     setError('');
   };
 
   const handlePreferenceChange = (key) => {
     setPreferences({
       ...preferences,
-      [key]: !preferences[key]
+      [key]: !preferences[key],
     });
   };
 
@@ -62,20 +64,19 @@ const Login = ({ onLogin }) => {
     try {
       const response = await authAPI.login({
         email: formData.email,
-        password: formData.password
+        password: formData.password,
       });
 
       const { token, user } = response.data.data;
 
-      // Guardar en localStorage
       localStorage.setItem('token', token);
       localStorage.setItem('userData', JSON.stringify(user));
       localStorage.setItem('userType', 'student');
 
-      // Actualizar estado del App
-      onLogin(user, token, 'student');
+      if (onLogin && typeof onLogin === 'function') {
+        onLogin(user, token, 'student');
+      }
 
-      // Redirigir
       navigate('/dashboard');
     } catch (err) {
       console.error('Error en login:', err);
@@ -86,7 +87,7 @@ const Login = ({ onLogin }) => {
   };
 
   // ============================================
-  // REGISTRO - PASO 1: Validar datos
+  // REGISTRO - PASO 1
   // ============================================
 
   const handleValidateRegister = async (e) => {
@@ -94,7 +95,6 @@ const Login = ({ onLogin }) => {
     setLoading(true);
     setError('');
 
-    // Validación del lado del cliente
     if (!formData.acceptTerms) {
       setError('Debes aceptar los términos y condiciones');
       setLoading(false);
@@ -114,12 +114,10 @@ const Login = ({ onLogin }) => {
         name: formData.name,
         tipo: formData.tipo,
         tecsupToken: formData.tecsupToken || null,
-        acceptTerms: formData.acceptTerms
+        acceptTerms: formData.acceptTerms,
       });
 
       console.log('✅ Validación exitosa:', response.data);
-
-      // Si la validación es exitosa, pasar al Paso 2
       setStep(2);
     } catch (err) {
       console.error('Error en validación:', err);
@@ -130,7 +128,7 @@ const Login = ({ onLogin }) => {
   };
 
   // ============================================
-  // REGISTRO - PASO 2: Completar con preferencias
+  // REGISTRO - PASO 2
   // ============================================
 
   const handleCompleteRegister = async (e) => {
@@ -146,20 +144,19 @@ const Login = ({ onLogin }) => {
         tipo: formData.tipo,
         tecsupToken: formData.tecsupToken || null,
         acceptTerms: formData.acceptTerms,
-        preferences: preferences
+        preferences,
       });
 
       const { token, user } = response.data.data;
 
-      // Guardar en localStorage
       localStorage.setItem('token', token);
       localStorage.setItem('userData', JSON.stringify(user));
       localStorage.setItem('userType', 'student');
 
-      // Actualizar estado del App
-      onLogin(user, token, 'student');
+      if (onLogin && typeof onLogin === 'function') {
+        onLogin(user, token, 'student');
+      }
 
-      // Redirigir
       navigate('/dashboard');
     } catch (err) {
       console.error('Error al completar registro:', err);
@@ -168,10 +165,6 @@ const Login = ({ onLogin }) => {
       setLoading(false);
     }
   };
-
-  // ============================================
-  // VOLVER AL PASO 1
-  // ============================================
 
   const handleBackToStep1 = () => {
     setStep(1);
@@ -185,14 +178,15 @@ const Login = ({ onLogin }) => {
   return (
     <div className="login-container">
       <div className="login-card">
-        {/* Logo y título */}
+        
+        {/* HEADER */}
         <div className="login-header">
           <div className="logo">🎓</div>
           <h1 className="app-title">EduSmart</h1>
           <p className="app-subtitle">Tu planificador académico personal</p>
         </div>
 
-        {/* Pestañas (solo en paso 1) */}
+        {/* TABS */}
         {step === 1 && (
           <div className="tab-container">
             <button
@@ -201,6 +195,7 @@ const Login = ({ onLogin }) => {
             >
               Iniciar sesión
             </button>
+
             <button
               className={`tab ${isRegistering ? 'active' : ''}`}
               onClick={() => setIsRegistering(true)}
@@ -210,32 +205,16 @@ const Login = ({ onLogin }) => {
           </div>
         )}
 
-        {/* Indicador de pasos (solo en registro) */}
+        {/* INDICADOR DE PASOS */}
         {isRegistering && (
-          <div style={{
-            display: 'flex',
-            justifyContent: 'center',
-            gap: '12px',
-            margin: '20px 0',
-            padding: '0 20px'
-          }}>
-            <div style={{
-              flex: 1,
-              height: '4px',
-              borderRadius: '2px',
-              background: step >= 1 ? 'var(--primary-blue)' : 'rgba(162, 210, 255, 0.2)'
-            }} />
-            <div style={{
-              flex: 1,
-              height: '4px',
-              borderRadius: '2px',
-              background: step >= 2 ? 'var(--primary-blue)' : 'rgba(162, 210, 255, 0.2)'
-            }} />
+          <div className="step-indicator">
+            <div className={`step-line ${step >= 1 ? 'active' : ''}`} />
+            <div className={`step-line ${step >= 2 ? 'active' : ''}`} />
           </div>
         )}
 
         {/* ============================================ */}
-        {/* FORMULARIO DE LOGIN */}
+        {/* LOGIN FORM */}
         {/* ============================================ */}
         {!isRegistering && (
           <form onSubmit={handleLogin} className="login-form">
@@ -265,27 +244,20 @@ const Login = ({ onLogin }) => {
               />
             </div>
 
-            {error && (
-              <div className="error-message">
-                {error}
-              </div>
-            )}
+            {error && <div className="error-message">{error}</div>}
 
-            <button
-              type="submit"
-              className="btn btn-primary btn-full"
-              disabled={loading}
-            >
+            <button type="submit" className="btn btn-primary btn-full" disabled={loading}>
               {loading ? 'Iniciando sesión...' : 'Iniciar sesión'}
             </button>
           </form>
         )}
 
         {/* ============================================ */}
-        {/* REGISTRO - PASO 1: Datos básicos */}
+        {/* REGISTRO - PASO 1 */}
         {/* ============================================ */}
         {isRegistering && step === 1 && (
           <form onSubmit={handleValidateRegister} className="login-form">
+
             <div className="form-group">
               <label className="form-label">Nombre completo</label>
               <input
@@ -350,25 +322,13 @@ const Login = ({ onLogin }) => {
                   onChange={handleChange}
                   placeholder="Tu token de Canvas"
                   className="form-input"
-                  required={formData.tipo === UserType.STUDENT}
+                  required
                 />
-                <small style={{ 
-                  display: 'block', 
-                  marginTop: '8px', 
-                  color: 'var(--text-muted)' 
-                }}>
-                  📌 Obtén tu token desde: Canvas → Account → Settings → New Access Token
-                </small>
               </div>
             )}
 
-            <div className="form-group">
-              <label style={{ 
-                display: 'flex', 
-                alignItems: 'center', 
-                gap: '8px',
-                cursor: 'pointer'
-              }}>
+            <div className="form-group checkbox-group">
+              <label>
                 <input
                   type="checkbox"
                   name="acceptTerms"
@@ -376,63 +336,31 @@ const Login = ({ onLogin }) => {
                   onChange={handleChange}
                   required
                 />
-                <span style={{ fontSize: '14px' }}>
-                  Acepto los términos y condiciones
-                </span>
+                Acepto los términos y condiciones
               </label>
             </div>
 
-            {error && (
-              <div className="error-message">
-                {error}
-              </div>
-            )}
+            {error && <div className="error-message">{error}</div>}
 
-            <button
-              type="submit"
-              className="btn btn-primary btn-full"
-              disabled={loading}
-            >
+            <button type="submit" className="btn btn-primary btn-full" disabled={loading}>
               {loading ? 'Validando...' : 'Continuar →'}
             </button>
           </form>
         )}
 
         {/* ============================================ */}
-        {/* REGISTRO - PASO 2: Preferencias */}
+        {/* REGISTRO - PASO 2 */}
         {/* ============================================ */}
         {isRegistering && step === 2 && (
           <form onSubmit={handleCompleteRegister} className="login-form">
-            <h3 style={{ 
-              fontSize: '18px', 
-              fontWeight: '600', 
-              marginBottom: '20px',
-              color: 'var(--text-primary)'
-            }}>
-              ⚙️ Configura tus preferencias
-            </h3>
+            <h3 className="preferences-title">⚙ Configura tus preferencias</h3>
 
-            <div style={{ 
-              display: 'flex', 
-              flexDirection: 'column', 
-              gap: '16px' 
-            }}>
-              <label style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '16px',
-                background: 'rgba(162, 210, 255, 0.05)',
-                borderRadius: '8px',
-                cursor: 'pointer'
-              }}>
+            <div className="preferences-container">
+              {/* Chat */}
+              <label className="pref-item">
                 <div>
-                  <div style={{ fontWeight: '500' }}>🤖 Chat con IA</div>
-                  <div style={{ 
-                    fontSize: '13px', 
-                    color: 'var(--text-muted)',
-                    marginTop: '4px'
-                  }}>
+                  <div className="pref-title">🤖 Chat con IA</div>
+                  <div className="pref-desc">
                     Obtén ayuda personalizada con un asistente virtual
                   </div>
                 </div>
@@ -440,26 +368,14 @@ const Login = ({ onLogin }) => {
                   type="checkbox"
                   checked={preferences.chatEnabled}
                   onChange={() => handlePreferenceChange('chatEnabled')}
-                  style={{ width: '20px', height: '20px' }}
                 />
               </label>
 
-              <label style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '16px',
-                background: 'rgba(162, 210, 255, 0.05)',
-                borderRadius: '8px',
-                cursor: 'pointer'
-              }}>
+              {/* Modo oscuro */}
+              <label className="pref-item">
                 <div>
-                  <div style={{ fontWeight: '500' }}>🌙 Modo oscuro</div>
-                  <div style={{ 
-                    fontSize: '13px', 
-                    color: 'var(--text-muted)',
-                    marginTop: '4px'
-                  }}>
+                  <div className="pref-title">🌙 Modo oscuro</div>
+                  <div className="pref-desc">
                     Interfaz oscura para mayor comodidad visual
                   </div>
                 </div>
@@ -467,62 +383,42 @@ const Login = ({ onLogin }) => {
                   type="checkbox"
                   checked={preferences.darkMode}
                   onChange={() => handlePreferenceChange('darkMode')}
-                  style={{ width: '20px', height: '20px' }}
                 />
               </label>
 
-              <label style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '16px',
-                background: 'rgba(162, 210, 255, 0.05)',
-                borderRadius: '8px',
-                cursor: 'pointer'
-              }}>
+              {/* Notificaciones */}
+              <label className="pref-item">
                 <div>
-                  <div style={{ fontWeight: '500' }}>🔔 Notificaciones</div>
-                  <div style={{ 
-                    fontSize: '13px', 
-                    color: 'var(--text-muted)',
-                    marginTop: '4px'
-                  }}>
+                  <div className="pref-title">🔔 Notificaciones</div>
+                  <div className="pref-desc">
                     Recibe recordatorios de tareas y eventos
                   </div>
                 </div>
                 <input
                   type="checkbox"
                   checked={preferences.notificationsEnabled}
-                  onChange={() => handlePreferenceChange('notificationsEnabled')}
-                  style={{ width: '20px', height: '20px' }}
+                  onChange={() =>
+                    handlePreferenceChange('notificationsEnabled')
+                  }
                 />
               </label>
             </div>
 
-            {error && (
-              <div className="error-message" style={{ marginTop: '16px' }}>
-                {error}
-              </div>
-            )}
+            {error && <div className="error-message">{error}</div>}
 
-            <div style={{ 
-              display: 'flex', 
-              gap: '12px', 
-              marginTop: '24px' 
-            }}>
+            <div className="btn-row">
               <button
                 type="button"
                 onClick={handleBackToStep1}
                 className="btn btn-secondary"
-                style={{ flex: 1 }}
               >
                 ← Atrás
               </button>
+
               <button
                 type="submit"
                 className="btn btn-primary"
                 disabled={loading}
-                style={{ flex: 2 }}
               >
                 {loading ? 'Creando cuenta...' : 'Completar registro'}
               </button>
@@ -530,12 +426,13 @@ const Login = ({ onLogin }) => {
           </form>
         )}
 
-        {/* Link a admin */}
+        {/* ADMIN LINK */}
         {!isRegistering && (
           <div className="admin-link">
             <a href="/admin/login">¿Eres administrador? Inicia sesión aquí</a>
           </div>
         )}
+
       </div>
     </div>
   );

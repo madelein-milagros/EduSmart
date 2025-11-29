@@ -1,22 +1,42 @@
-/* src/styles/login.css */
+/* src/styles/login.css - PANTALLA DE LOGIN LIMPIA */
+
+/* ============================================ */
+/* CONTENEDOR PRINCIPAL */
+/* ============================================ */
 
 .login-container {
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #e8f4f8 0%, #f0f0f5 100%);
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   padding: 20px;
 }
 
 .login-card {
   background: white;
-  border-radius: 20px;
-  padding: 48px 40px;
+  border-radius: 24px;
+  padding: 48px;
   width: 100%;
-  max-width: 450px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+  max-width: 480px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  animation: fadeInUp 0.6s ease;
 }
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ============================================ */
+/* HEADER */
+/* ============================================ */
 
 .login-header {
   text-align: center;
@@ -26,55 +46,70 @@
 .logo {
   font-size: 64px;
   margin-bottom: 16px;
+  animation: bounce 2s ease-in-out infinite;
+}
+
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
 }
 
 .app-title {
   font-size: 32px;
-  font-weight: 700;
-  color: #2D3748;
-  margin-bottom: 8px;
+  font-weight: 800;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin: 0 0 8px 0;
 }
 
 .app-subtitle {
   font-size: 16px;
-  color: #6B7280;
-  margin-bottom: 0;
+  color: #6b7280;
+  margin: 0;
 }
 
-/* Tabs */
+/* ============================================ */
+/* PESTAÑAS */
+/* ============================================ */
+
 .tab-container {
   display: flex;
-  gap: 8px;
+  gap: 12px;
   margin-bottom: 32px;
-  background: #F3F4F6;
-  padding: 4px;
+  background: #f3f4f6;
   border-radius: 12px;
+  padding: 4px;
 }
 
 .tab {
   flex: 1;
   padding: 12px 24px;
   border: none;
+  border-radius: 10px;
   background: transparent;
-  color: #6B7280;
+  color: #6b7280;
   font-size: 15px;
   font-weight: 600;
-  border-radius: 10px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.3s ease;
 }
 
 .tab.active {
-  background: #A2D2FF;
-  color: #2D3748;
-  box-shadow: 0 2px 8px rgba(162, 210, 255, 0.3);
+  background: white;
+  color: #667eea;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 .tab:hover:not(.active) {
-  background: rgba(162, 210, 255, 0.2);
+  color: #4b5563;
 }
 
-/* Formulario */
+/* ============================================ */
+/* FORMULARIO */
+/* ============================================ */
+
 .login-form {
   display: flex;
   flex-direction: column;
@@ -82,100 +117,129 @@
 }
 
 .form-group {
-  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .form-label {
-  display: block;
-  margin-bottom: 8px;
-  color: #374151;
   font-size: 14px;
   font-weight: 600;
+  color: #374151;
 }
 
-.form-input {
-  width: 100%;
+.form-input,
+.form-select {
   padding: 14px 16px;
-  background: #F9FAFB;
-  border: 2px solid #E5E7EB;
+  border: 2px solid #e5e7eb;
   border-radius: 12px;
-  color: #1F2937;
   font-size: 15px;
-  transition: all 0.2s ease;
+  font-family: inherit;
+  transition: all 0.3s ease;
+  background: white;
 }
 
-.form-input:focus {
+.form-input:focus,
+.form-select:focus {
   outline: none;
-  border-color: #A2D2FF;
-  background: white;
-  box-shadow: 0 0 0 4px rgba(162, 210, 255, 0.1);
+  border-color: #667eea;
+  box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
 }
 
 .form-input::placeholder {
-  color: #9CA3AF;
+  color: #9ca3af;
 }
 
-/* Error message */
-.error-message {
-  background: #FEE2E2;
-  border: 1px solid #FECACA;
-  color: #991B1B;
-  padding: 12px 16px;
-  border-radius: 10px;
-  font-size: 14px;
-  text-align: center;
-}
+/* ============================================ */
+/* BOTONES */
+/* ============================================ */
 
-/* Botón */
-.btn-full {
-  width: 100%;
-  padding: 14px;
-  font-size: 16px;
-  margin-top: 8px;
+.btn {
+  padding: 14px 24px;
+  border: none;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-family: inherit;
 }
 
 .btn-primary {
-  background: #A2D2FF;
-  color: #2D3748;
-  border: none;
-  border-radius: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s ease;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: #8BC1F7;
+.btn-primary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(162, 210, 255, 0.4);
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+}
+
+.btn-primary:active {
+  transform: translateY(0);
 }
 
 .btn-primary:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+  transform: none;
 }
 
-/* Admin link */
+.btn-secondary {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.btn-secondary:hover {
+  background: #e5e7eb;
+}
+
+.btn-full {
+  width: 100%;
+}
+
+/* ============================================ */
+/* MENSAJES */
+/* ============================================ */
+
+.error-message {
+  padding: 12px 16px;
+  background: #fee2e2;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  color: #dc2626;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* ============================================ */
+/* LINK DE ADMIN */
+/* ============================================ */
+
 .admin-link {
-  margin-top: 24px;
   text-align: center;
+  margin-top: 24px;
 }
 
 .admin-link a {
-  color: #A2D2FF;
-  text-decoration: none;
+  color: #667eea;
   font-size: 14px;
-  font-weight: 500;
-  transition: color 0.2s ease;
+  text-decoration: none;
+  font-weight: 600;
+  transition: all 0.3s ease;
 }
 
 .admin-link a:hover {
-  color: #8BC1F7;
+  color: #764ba2;
   text-decoration: underline;
 }
 
-/* Responsive */
-@media (max-width: 480px) {
+/* ============================================ */
+/* RESPONSIVE */
+/* ============================================ */
+
+@media (max-width: 768px) {
   .login-card {
     padding: 32px 24px;
   }
@@ -185,6 +249,27 @@
   }
 
   .logo {
-    font-size: 52px;
+    font-size: 48px;
   }
+}
+
+/* ============================================ */
+/* OCULTAR SIDEBAR Y BOTONES SOLO EN LOGIN */
+/* ============================================ */
+
+/* Cuando body tiene clase login-page, ocultar sidebar y botones */
+body.login-page .sidebar,
+body.login-page .chatbot-fab-modern,
+body.login-page .pomodoro-fab {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* Asegurar que el main-content ocupe todo el ancho en login */
+body.login-page .main-content {
+  margin-left: 0 !important;
+  padding: 0 !important;
+  width: 100% !important;
 }
